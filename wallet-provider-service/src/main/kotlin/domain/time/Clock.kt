@@ -15,32 +15,31 @@
  */
 package eu.europa.ec.eudi.walletprovider.domain.time
 
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toJavaZoneId
 import java.time.ZonedDateTime
 import kotlin.time.Instant
 import kotlin.time.toJavaInstant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toJavaZoneId
 
-interface Clock {
+internal interface Clock {
     fun now(): Instant
 
     fun timeZone(): TimeZone
 
-    fun Instant.toZonedDateTime(): ZonedDateTime = ZonedDateTime.ofInstant(toJavaInstant(), timeZone().toJavaZoneId())
+    fun Instant.toZonedDateTime(): ZonedDateTime =
+        ZonedDateTime.ofInstant(toJavaInstant(), timeZone().toJavaZoneId())
 
     companion object {
         val System: Clock =
             object : Clock {
-                override fun now(): Instant =
-                    kotlin.time.Clock.System
-                        .now()
+                override fun now(): Instant = kotlin.time.Clock.System.now()
 
                 override fun timeZone(): TimeZone = TimeZone.currentSystemDefault()
             }
     }
 }
 
-fun Clock.toKotlinClock(): kotlin.time.Clock =
+internal fun Clock.toKotlinClock(): kotlin.time.Clock =
     object : kotlin.time.Clock {
         override fun now(): Instant = this@toKotlinClock.now()
     }

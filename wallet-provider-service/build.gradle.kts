@@ -1,6 +1,5 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
+import org.jetbrains.kotlin.gradle.dsl.ExplicitApiMode
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -15,12 +14,12 @@ repositories {
 }
 
 dependencies {
-    implementation(enforcedPlatform(libs.kotlin.bom))
-    implementation(enforcedPlatform(libs.kotlinx.coroutines.bom))
-    implementation(enforcedPlatform(libs.kotlinx.serialization.bom))
-    implementation(enforcedPlatform(libs.ktor.bom))
-    implementation(enforcedPlatform(libs.slf4j.bom))
-    implementation(enforcedPlatform(libs.arrow.bom))
+    implementation(platform(libs.kotlin.bom))
+    implementation(platform(libs.kotlinx.coroutines.bom))
+    implementation(platform(libs.kotlinx.serialization.bom))
+    implementation(platform(libs.ktor.bom))
+    implementation(platform(libs.slf4j.bom))
+    implementation(platform(libs.arrow.bom))
     components.all<VirtualPlatformAlignmentRule> {
         val virtualPlatform = libs.bouncycastle.bom.get()
         params(virtualPlatform.group, virtualPlatform.name)
@@ -29,9 +28,9 @@ dependencies {
         val virtualPlatform = libs.hoplite.bom.get()
         params(virtualPlatform.group, virtualPlatform.name)
     }
-    implementation(enforcedPlatform(libs.exposed.bom))
-    implementation(enforcedPlatform(libs.reactor.bom))
-    testImplementation(enforcedPlatform(libs.testcontainers.bom))
+    implementation(platform(libs.exposed.bom))
+    implementation(platform(libs.reactor.bom))
+    testImplementation(platform(libs.testcontainers.bom))
 
     implementation(libs.kotlin.stdlib)
 
@@ -45,6 +44,7 @@ dependencies {
     implementation(libs.ktor.serialization.kotlinx.json)
     implementation(libs.ktor.server.caching.headers)
     implementation(libs.ktor.server.forwarded.header)
+    implementation(libs.ktor.server.cors)
     implementation(libs.ktor.server.swagger)
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.cio)
@@ -88,19 +88,19 @@ dependencies {
 }
 
 abstract class VirtualPlatformAlignmentRule
-    @Inject
-    constructor(
-        private val group: String,
-        private val artifact: String,
-    ) : ComponentMetadataRule {
-        override fun execute(context: ComponentMetadataContext) {
-            context.details.run {
-                if (group == id.group) {
-                    belongsTo("$group:$artifact:${id.version}", true)
-                }
+@Inject
+constructor(
+    private val group: String,
+    private val artifact: String,
+) : ComponentMetadataRule {
+    override fun execute(context: ComponentMetadataContext) {
+        context.details.run {
+            if (group == id.group) {
+                belongsTo("$group:$artifact:${id.version}", true)
             }
         }
     }
+}
 
 kotlin {
     jvmToolchain {
@@ -109,13 +109,11 @@ kotlin {
         implementation = JvmImplementation.VENDOR_SPECIFIC
     }
 
+    explicitApi = ExplicitApiMode.Strict
+
     target {
         compilerOptions {
-            javaParameters = true
-            jvmDefault = JvmDefaultMode.ENABLE
             jvmTarget = JvmTarget.fromTarget(libs.versions.java.get())
-            apiVersion = KotlinVersion.DEFAULT
-            languageVersion = KotlinVersion.DEFAULT
             optIn.addAll(
                 "at.asitplus.attestation.DisabledAttestation",
                 "com.sksamuel.hoplite.ExperimentalHoplite",
@@ -123,6 +121,11 @@ kotlin {
             freeCompilerArgs.addAll(
                 "-Xjsr305=strict",
                 "-Xconsistent-data-class-copy-visibility",
+                "-Xcollection-literals",
+                "-Xexplicit-context-arguments",
+                "-Xname-based-destructuring=complete",
+                "-Xreturn-value-checker=full",
+                "-Xstrict-equality-for-structural-classes",
             )
         }
     }
@@ -130,12 +133,12 @@ kotlin {
 
 spotless {
     kotlin {
-        ktlint(libs.versions.ktlint.get())
+        ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle()
         licenseHeaderFile(rootProject.layout.projectDirectory.file("FileHeader.txt"))
     }
 
     kotlinGradle {
-        ktlint(libs.versions.ktlint.get())
+        ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle()
     }
 }
 
@@ -151,35 +154,32 @@ jib {
     }
 
     container {
-        labels =
-            buildMap {
-                fun fromEnvironmentVariable(
-                    variable: String,
-                    label: String,
-                ) {
-                    System.getenv(variable)?.let { this[label] = it }
+        labels = buildMap {
+            fun String.fromEnvironmentVariable(variable: String) {
+                System.getenv(variable)?.let {
+                    this@buildMap[this@fromEnvironmentVariable] = it
                 }
-                fromEnvironmentVariable("OCI_CREATED", "org.opencontainers.image.created")
-                fromEnvironmentVariable("OCI_DESCRIPTION", "org.opencontainers.image.description")
-                fromEnvironmentVariable("OCI_LICENSES", "org.opencontainers.image.licenses")
-                fromEnvironmentVariable("OCI_REVISION", "org.opencontainers.image.revision")
-                fromEnvironmentVariable("OCI_SOURCE", "org.opencontainers.image.source")
-                fromEnvironmentVariable("OCI_TITLE", "org.opencontainers.image.title")
-                fromEnvironmentVariable("OCI_URL", "org.opencontainers.image.url")
-                fromEnvironmentVariable("OCI_VERSION", "org.opencontainers.image.version")
-                fromEnvironmentVariable("OCI_AUTHORS", "org.opencontainers.image.authors")
-                fromEnvironmentVariable("OCI_REF_NAME", "org.opencontainers.image.ref.name")
-                fromEnvironmentVariable("OCI_VENDOR", "org.opencontainers.image.vendor")
             }
+
+            "org.opencontainers.image.created".fromEnvironmentVariable("OCI_CREATED")
+            "org.opencontainers.image.description".fromEnvironmentVariable("OCI_DESCRIPTION")
+            "org.opencontainers.image.licenses".fromEnvironmentVariable("OCI_LICENSES")
+            "org.opencontainers.image.revision".fromEnvironmentVariable("OCI_REVISION")
+            "org.opencontainers.image.source".fromEnvironmentVariable("OCI_SOURCE")
+            "org.opencontainers.image.title".fromEnvironmentVariable("OCI_TITLE")
+            "org.opencontainers.image.url".fromEnvironmentVariable("OCI_URL")
+            "org.opencontainers.image.version".fromEnvironmentVariable("OCI_VERSION")
+            "org.opencontainers.image.authors".fromEnvironmentVariable("OCI_AUTHORS")
+            "org.opencontainers.image.ref.name".fromEnvironmentVariable("OCI_REF_NAME")
+            "org.opencontainers.image.vendor".fromEnvironmentVariable("OCI_VENDOR")
+        }
     }
 
     extraDirectories {
         paths {
             path {
                 setFrom(
-                    rootProject.layout.projectDirectory
-                        .dir("openapi")
-                        .asFile,
+                    rootProject.layout.projectDirectory.dir("openapi").asFile,
                 )
                 into = "/openapi"
                 includes = listOf("openapi.json")

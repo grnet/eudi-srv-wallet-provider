@@ -17,14 +17,16 @@ package eu.europa.ec.eudi.walletprovider.domain.challenge
 
 import kotlin.time.Instant
 
-data class Challenge(
+internal data class Challenge(
     val value: ByteArray,
     val createdAt: Instant,
     val expiresAt: Instant,
     val unused: Boolean,
 ) {
     init {
-        require(value.size in MIN_LENGTH..MAX_LENGTH) { "value must be between $MIN_LENGTH and $MAX_LENGTH bytes long" }
+        require(value.size in MIN_LENGTH..MAX_LENGTH) {
+            "value must be between $MIN_LENGTH and $MAX_LENGTH bytes long"
+        }
         require(createdAt <= expiresAt) { "createdAt must be less or equal to expiresAt" }
     }
 
@@ -49,9 +51,9 @@ data class Challenge(
     }
 }
 
-fun Challenge.isActive(at: Instant): Boolean = at in createdAt..<expiresAt
+internal fun Challenge.isActive(at: Instant): Boolean = at in createdAt..<expiresAt
 
-interface ChallengeRepository {
+internal interface ChallengeRepository {
     suspend fun store(challenge: Challenge)
 
     suspend fun findByValueAndLock(value: ByteArray): Challenge?

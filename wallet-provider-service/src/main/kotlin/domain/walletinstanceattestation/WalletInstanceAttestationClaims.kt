@@ -26,7 +26,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
 @Serializable
-data class WalletInstanceAttestationClaims(
+internal data class WalletInstanceAttestationClaims(
     @Required @SerialName(RFC7519.ISSUER) val issuer: Issuer,
     @Required @SerialName(RFC7519.SUBJECT) val subject: ClientId,
     @Required @SerialName(RFC7519.EXPIRES_AT) val expiresAt: EpochSecondsInstant,
@@ -37,27 +37,30 @@ data class WalletInstanceAttestationClaims(
     @SerialName(OpenId4VCI.WALLET_LINK) val walletLink: WalletLink? = null,
     @SerialName(TokenStatusList.STATUS) val status: Status? = null,
     @Required @SerialName(TS3.WALLET_VERSION) val walletVersion: WalletVersion,
-    @Required @SerialName(TS3.WALLET_SOLUTION_CERTIFICATION_INFORMATION) val walletSolutionCertificationInformation:
-        CertificationInformation,
+    @Required
+    @SerialName(TS3.WALLET_SOLUTION_CERTIFICATION_INFORMATION)
+    val walletSolutionCertificationInformation: CertificationInformation,
     @Required @SerialName(TS3.CLIENT_STATUS) val clientStatus: ClientStatus,
     @SerialName(OpenId4VP.WALLET_METADATA) val walletMetadata: WalletMetadata? = null,
 )
 
 @Serializable
-data class ClientStatus(
+internal data class ClientStatus(
     @Required @SerialName(TokenStatusList.STATUS) val status: Status,
     @Required @SerialName(RFC7519.EXPIRES_AT) val expiresAt: EpochSecondsInstant,
 )
 
-typealias WalletName = NonBlankString
-typealias WalletLink = Url
-typealias WalletVersion = NonBlankString
+internal typealias WalletName = NonBlankString
+
+internal typealias WalletLink = Url
+
+internal typealias WalletVersion = NonBlankString
 
 /**
  * Custom metadata provided by the Wallet to be included in the issued Wallet Instance Attestation.
  *
  * Can be any valid JSON value (object, array, string, number, boolean, or null).
  */
-typealias WalletMetadata = JsonElement
+internal typealias WalletMetadata = JsonElement
 
-typealias WalletInstanceAttestation = JwsCompactTyped<WalletInstanceAttestationClaims>
+internal typealias WalletInstanceAttestation = JwsCompactTyped<WalletInstanceAttestationClaims>

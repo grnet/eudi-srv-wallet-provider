@@ -17,7 +17,10 @@ package eu.europa.ec.eudi.walletprovider.port.input.keyattestation
 
 import arrow.core.NonEmptyList
 import arrow.core.nonEmptyListOf
-import arrow.core.raise.context.*
+import arrow.core.raise.context.Raise
+import arrow.core.raise.context.bind
+import arrow.core.raise.context.ensure
+import arrow.core.raise.context.withError
 import arrow.core.serialization.NonEmptyListSerializer
 import arrow.core.toNonEmptyListOrThrow
 import arrow.fx.coroutines.parMapOrAccumulate
@@ -39,34 +42,37 @@ import eu.europa.ec.eudi.walletprovider.port.output.platformkeyattestation.Platf
 import eu.europa.ec.eudi.walletprovider.port.output.platformkeyattestation.ValidatePlatformKeyAttestation
 import eu.europa.ec.eudi.walletprovider.port.output.tokenstatuslist.AllocateStatusListToken
 import eu.europa.ec.eudi.walletprovider.port.output.tokenstatuslist.StatusList
+import kotlin.time.Duration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.Required
 import kotlinx.serialization.Serializable
-import kotlin.time.Duration
 
-fun interface IssueKeyAttestation {
+internal fun interface IssueKeyAttestation {
     context(_: Raise<KeyAttestationIssuanceFailure>)
     suspend operator fun invoke(request: KeyAttestationIssuanceRequest): KeyAttestation
 }
 
-sealed interface KeyAttestationIssuanceRequest {
+internal sealed interface KeyAttestationIssuanceRequest {
     val nonce: Nonce?
     val supportedSigningAlgorithms: NonEmptyList<JsonWebAlgorithm>?
-    val preferredKeyStorageStatusPeriod: SecondsDuration?
+    val preferredKeyStorageStatusPeriod: Duration?
 
-    sealed interface PlatformKeyAttestation<out PlatformKeyAttestation : Attestation> : KeyAttestationIssuanceRequest {
+    sealed interface PlatformKeyAttestation<out PlatformKeyAttestation : Attestation> :
+        KeyAttestationIssuanceRequest {
         val platformKeyAttestations: NonEmptyList<PlatformKeyAttestation>
-        val challenge: Base64UrlSafeByteArray
+        val challenge: ByteArray
 
         @Serializable
         data class Android(
             override val nonce: Nonce? = null,
-            @Required @Serializable(with = NonEmptyListSerializer::class)
+            @Required
+            @Serializable(with = NonEmptyListSerializer::class)
             override val platformKeyAttestations: NonEmptyList<AndroidKeystoreAttestation>,
             @Required override val challenge: Base64UrlSafeByteArray,
             @Serializable(
                 with = NonEmptyListSerializer::class,
-            ) override val supportedSigningAlgorithms: NonEmptyList<JsonWebAlgorithm>? = null,
+            )
+            override val supportedSigningAlgorithms: NonEmptyList<JsonWebAlgorithm>? = null,
             override val preferredKeyStorageStatusPeriod: SecondsDuration? = null,
         ) : PlatformKeyAttestation<AndroidKeystoreAttestation> {
             override fun equals(other: Any?): Boolean =
@@ -78,11 +84,11 @@ sealed interface KeyAttestationIssuanceRequest {
                     other.preferredKeyStorageStatusPeriod == preferredKeyStorageStatusPeriod
 
             override fun hashCode(): Int {
-                var result = nonce?.hashCode() ?: 0
+                var result = nonce.hashCode()
                 result = 31 * result + platformKeyAttestations.hashCode()
                 result = 31 * result + challenge.contentHashCode()
-                result = 31 * result + (supportedSigningAlgorithms?.hashCode() ?: 0)
-                result = 31 * result + (preferredKeyStorageStatusPeriod?.hashCode() ?: 0)
+                result = 31 * result + supportedSigningAlgorithms.hashCode()
+                result = 31 * result + preferredKeyStorageStatusPeriod.hashCode()
                 return result
             }
         }
@@ -90,12 +96,14 @@ sealed interface KeyAttestationIssuanceRequest {
         @Serializable
         data class Ios(
             override val nonce: Nonce? = null,
-            @Required @Serializable(with = NonEmptyListSerializer::class)
+            @Required
+            @Serializable(with = NonEmptyListSerializer::class)
             override val platformKeyAttestations: NonEmptyList<IosHomebrewAttestation>,
             @Required override val challenge: Base64UrlSafeByteArray,
             @Serializable(
                 with = NonEmptyListSerializer::class,
-            ) override val supportedSigningAlgorithms: NonEmptyList<JsonWebAlgorithm>? = null,
+            )
+            override val supportedSigningAlgorithms: NonEmptyList<JsonWebAlgorithm>? = null,
             override val preferredKeyStorageStatusPeriod: SecondsDuration? = null,
         ) : PlatformKeyAttestation<IosHomebrewAttestation> {
             override fun equals(other: Any?): Boolean =
@@ -107,11 +115,11 @@ sealed interface KeyAttestationIssuanceRequest {
                     other.preferredKeyStorageStatusPeriod == preferredKeyStorageStatusPeriod
 
             override fun hashCode(): Int {
-                var result = nonce?.hashCode() ?: 0
+                var result = nonce.hashCode()
                 result = 31 * result + platformKeyAttestations.hashCode()
                 result = 31 * result + challenge.contentHashCode()
-                result = 31 * result + (supportedSigningAlgorithms?.hashCode() ?: 0)
-                result = 31 * result + (preferredKeyStorageStatusPeriod?.hashCode() ?: 0)
+                result = 31 * result + supportedSigningAlgorithms.hashCode()
+                result = 31 * result + preferredKeyStorageStatusPeriod.hashCode()
                 return result
             }
         }
@@ -121,12 +129,13 @@ sealed interface KeyAttestationIssuanceRequest {
     data class JwkSet(
         override val nonce: Nonce? = null,
         val jwkSet: JsonWebKeySet,
-        @Serializable(with = NonEmptyListSerializer::class) override val supportedSigningAlgorithms: NonEmptyList<JsonWebAlgorithm>? = null,
+        @Serializable(with = NonEmptyListSerializer::class)
+        override val supportedSigningAlgorithms: NonEmptyList<JsonWebAlgorithm>? = null,
         override val preferredKeyStorageStatusPeriod: SecondsDuration? = null,
     ) : KeyAttestationIssuanceRequest
 }
 
-sealed interface KeyAttestationIssuanceFailure {
+internal sealed interface KeyAttestationIssuanceFailure {
     class UnsupportedSigningAlgorithms(
         val supportedSigningAlgorithm: JwsAlgorithm,
         val requestedSigningAlgorithms: NonEmptyList<JsonWebAlgorithm>,
@@ -149,7 +158,7 @@ sealed interface KeyAttestationIssuanceFailure {
 }
 
 @JvmInline
-value class KeyAttestationValidity(
+internal value class KeyAttestationValidity(
     val value: Duration,
 ) {
     init {
@@ -162,13 +171,14 @@ value class KeyAttestationValidity(
     }
 
     companion object {
-        val Default: KeyAttestationValidity = KeyAttestationValidity(TS3.MIN_KEY_ATTESTATION_VALIDITY)
+        val Default: KeyAttestationValidity =
+            KeyAttestationValidity(TS3.MIN_KEY_ATTESTATION_VALIDITY)
     }
 
     override fun toString(): String = value.toString()
 }
 
-fun IssueKeyAttestation(
+internal fun IssueKeyAttestation(
     clock: Clock,
     validateChallenge: ValidateChallenge,
     validatePlatformKeyAttestation: ValidatePlatformKeyAttestation,
@@ -189,20 +199,29 @@ fun IssueKeyAttestation(
         val requestedSigningAlgorithms = request.supportedSigningAlgorithms
         if (null != requestedSigningAlgorithms) {
             ensure(supportedSigningAlgorithm in requestedSigningAlgorithms) {
-                KeyAttestationIssuanceFailure.UnsupportedSigningAlgorithms(supportedSigningAlgorithm, requestedSigningAlgorithms)
+                KeyAttestationIssuanceFailure.UnsupportedSigningAlgorithms(
+                    supportedSigningAlgorithm,
+                    requestedSigningAlgorithms,
+                )
             }
         }
 
         val platformAttestedKeys =
             when (request) {
                 is KeyAttestationIssuanceRequest.PlatformKeyAttestation<*> -> {
-                    withError({ KeyAttestationIssuanceFailure.InvalidChallenge(it.error, it.cause) }) {
+                    withError({
+                        KeyAttestationIssuanceFailure.InvalidChallenge(it.error, it.cause)
+                    }) {
                         validateChallenge(request.challenge, clock.now())
                     }
 
-                    withError({ errors -> KeyAttestationIssuanceFailure.InvalidPlatformKeyAttestations(errors) }) {
+                    withError({ errors ->
+                        KeyAttestationIssuanceFailure.InvalidPlatformKeyAttestations(errors)
+                    }) {
                         request.platformKeyAttestations
-                            .parMapOrAccumulate(Dispatchers.Default, 4) { validatePlatformKeyAttestation(it, request.challenge) }
+                            .parMapOrAccumulate(Dispatchers.Default, 4) {
+                                validatePlatformKeyAttestation(it, request.challenge)
+                            }
                             .bind()
                             .map { it.publicKey }
                             .toNonEmptyListOrThrow()
@@ -219,23 +238,31 @@ fun IssueKeyAttestation(
 
         platformAttestedKeys.forEach { platformAttestedKey ->
             val platformAttestedKeyCurve = platformAttestedKey.curve
-            ensure(platformAttestedKeyCurve in TS3.ALLOWED_SIGNATURE_ALGORITHMS.map { it.ecCurve }) {
-                KeyAttestationIssuanceFailure.UnsupportedPlatformAttestedKeyCurve(platformAttestedKeyCurve)
+            ensure(
+                platformAttestedKeyCurve in TS3.ALLOWED_SIGNATURE_ALGORITHMS.map { it.ecCurve },
+            ) {
+                KeyAttestationIssuanceFailure.UnsupportedPlatformAttestedKeyCurve(
+                    platformAttestedKeyCurve,
+                )
             }
         }
 
         val issuedAt = clock.now()
         val expiresAt = issuedAt + validity.value
-        val keyStorageStatus =
-            run {
-                val keyStatusPeriod = maxOf(request.preferredKeyStorageStatusPeriod ?: Duration.ZERO, preferredKeyStorageStatusPeriod.value)
-                val keyStorageExpiresAt = issuedAt + keyStatusPeriod
+        val keyStorageStatus = run {
+            val keyStatusPeriod =
+                maxOf(
+                    request.preferredKeyStorageStatusPeriod ?: Duration.ZERO,
+                    preferredKeyStorageStatusPeriod.value,
+                )
+            val keyStorageExpiresAt = issuedAt + keyStatusPeriod
 
-                val statusListToken = allocateStatusListToken(StatusList.KeyAttestation, keyStorageExpiresAt)
-                val status = Status(statusListToken)
+            val statusListToken =
+                allocateStatusListToken(StatusList.KeyAttestation, keyStorageExpiresAt)
+            val status = Status(statusListToken)
 
-                KeyStorageStatus(status, keyStorageExpiresAt)
-            }
+            KeyStorageStatus(status, keyStorageExpiresAt)
+        }
 
         val keyAttestation =
             KeyAttestationClaims(
