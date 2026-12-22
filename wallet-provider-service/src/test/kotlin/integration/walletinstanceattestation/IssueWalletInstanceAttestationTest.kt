@@ -21,6 +21,7 @@ import at.asitplus.signum.indispensable.josef.JwsCompactTyped
 import at.asitplus.signum.supreme.sign.EphemeralKey
 import eu.europa.ec.eudi.walletprovider.config.WalletProviderConfiguration
 import eu.europa.ec.eudi.walletprovider.domain.time.Clock
+import eu.europa.ec.eudi.walletprovider.domain.toNonBlankString
 import eu.europa.ec.eudi.walletprovider.domain.walletinstanceattestation.WalletInstanceAttestation
 import eu.europa.ec.eudi.walletprovider.domain.walletinstanceattestation.WalletInstanceAttestationClaims
 import eu.europa.ec.eudi.walletprovider.domain.walletinstanceattestation.WalletMetadata
@@ -147,25 +148,70 @@ internal class IssueWalletInstanceAttestationTest : WalletProviderTest() {
             )
         }
     }
+
+    @Test
+    fun `wallet instance attestation uses the configured client id when none is requested`(
+        httpClient: HttpClient,
+        config: WalletProviderConfiguration,
+    ) = httpClient.runWalletInstanceAttestationTestCase {
+        assertEquals(config.clientId, it.payload.subject)
+    }
+
+    @Test
+    fun `wallet instance attestation uses a requested additional client id`(
+        httpClient: HttpClient,
+        config: WalletProviderConfiguration,
+    ) {
+        val clientId = config.additionalClientIds.first()
+        httpClient.runWalletInstanceAttestationTestCase(clientId = clientId.value) {
+            assertEquals(clientId, it.payload.subject)
+        }
+    }
+
+    @Test
+    fun `wallet instance attestation is refused for a client id not configured`(
+        httpClient: HttpClient,
+    ) = runTestWithRealTime {
+        val response =
+            httpClient.post("/wallet-instance-attestation/jwk") {
+                contentType(ContentType.Application.Json)
+                accept(ContentType.Application.Json)
+                setBody(jwkRequest(clientId = "unknown-client"))
+            }
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        assertEquals(
+            JsonPrimitive("unsupported_client_id"),
+            response.body<JsonObject>()["error"],
+        )
+    }
 }
+
+private fun jwkRequest(
+    walletMetadata: WalletMetadata? = null,
+    preferredClientStatusPeriod: Duration? = null,
+    clientId: String? = null,
+): Jwk =
+    Jwk(
+        jwk = EphemeralKey {
+                ec {
+                    curve = ECCurve.SECP_256_R_1
+                }
+            }
+                .getOrThrow()
+                .publicKey as CryptoPublicKey.EC,
+        walletMetadata = walletMetadata,
+        preferredClientStatusPeriod = preferredClientStatusPeriod,
+        clientId = clientId?.toNonBlankString(),
+    )
 
 private fun HttpClient.runWalletInstanceAttestationTestCase(
     walletMetadata: WalletMetadata? = null,
     preferredClientStatusPeriod: Duration? = null,
+    clientId: String? = null,
     assertions: suspend (WalletInstanceAttestation) -> Unit,
 ): TestResult = runTestWithRealTime {
-    val request =
-        Jwk(
-            jwk = EphemeralKey {
-                    ec {
-                        curve = ECCurve.SECP_256_R_1
-                    }
-                }
-                    .getOrThrow()
-                    .publicKey as CryptoPublicKey.EC,
-            walletMetadata = walletMetadata,
-            preferredClientStatusPeriod = preferredClientStatusPeriod,
-        )
+    val request = jwkRequest(walletMetadata, preferredClientStatusPeriod, clientId)
 
     val response =
         post("/wallet-instance-attestation/jwk") {

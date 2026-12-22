@@ -484,6 +484,11 @@
                 "description": "A PID or Attestation Provider's preference for the remaining status maintenance period"
               }
             ]
+          },
+          "clientId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "OAuth 2.0 Client Id to use as the subject of the Wallet Instance Attestation. Must be the configured Client Id or one of the additional Client Ids. Defaults to the configured Client Id"
           }
         },
         "required": [
@@ -510,7 +515,8 @@
           "invalid_challenge",
           "invalid_platform_key_attestation",
           "unsupported_platform_attested_key",
-          "unsupported_platform_attested_key_curve"
+          "unsupported_platform_attested_key_curve",
+          "unsupported_client_id"
         ]
       },
       "WalletInstanceAttestationErrorResponse": {

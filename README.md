@@ -396,6 +396,10 @@ Variable: `CLIENTID`
 Description: The Id of the OAuth2.0 Client the Wallet is using.   
 Default value: `wallet-dev`  
 
+Variable: `ADDITIONALCLIENTIDS_XX`  
+Description: Further OAuth2.0 Client Ids a Wallet may ask for, with `clientId` in a Wallet Instance Attestation request, for Authorization Servers that registered the Wallet under another Client Id.   
+Default value: N/A  
+
 ### Wallet Instance Attestation Configuration
 
 Variable: `WALLETINSTANCEATTESTATION_VALIDITY`  

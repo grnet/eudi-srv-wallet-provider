@@ -53,6 +53,8 @@ internal sealed interface WalletInstanceAttestationIssuanceRequest {
     val supportedSigningAlgorithms: NonEmptyList<JsonWebAlgorithm>?
     val walletMetadata: WalletMetadata?
     val preferredClientStatusPeriod: Duration?
+    val clientId: ClientId?
+        get() = null
 
     sealed interface PlatformKeyAttestation<out PlatformKeyAttestation : Attestation> :
         WalletInstanceAttestationIssuanceRequest {
@@ -125,6 +127,7 @@ internal sealed interface WalletInstanceAttestationIssuanceRequest {
         override val supportedSigningAlgorithms: NonEmptyList<JsonWebAlgorithm>? = null,
         override val walletMetadata: WalletMetadata? = null,
         override val preferredClientStatusPeriod: SecondsDuration? = null,
+        override val clientId: ClientId? = null,
     ) : WalletInstanceAttestationIssuanceRequest
 }
 
@@ -145,6 +148,10 @@ internal sealed interface WalletInstanceAttestationIssuanceFailure {
 
     data class UnsupportedPlatformAttestedKeyCurve(
         val curve: ECCurve,
+    ) : WalletInstanceAttestationIssuanceFailure
+
+    data class UnsupportedClientId(
+        val clientId: ClientId,
     ) : WalletInstanceAttestationIssuanceFailure
 }
 
@@ -174,6 +181,7 @@ internal fun IssueWalletInstanceAttestation(
     validity: WalletInstanceAttestationValidity,
     issuer: Issuer,
     clientId: ClientId,
+    additionalClientIds: List<ClientId>,
     walletName: WalletName,
     walletLink: WalletLink?,
     walletVersion: WalletVersion,
@@ -198,6 +206,11 @@ internal fun IssueWalletInstanceAttestation(
                     requestedSigningAlgorithms,
                 )
             }
+        }
+
+        val subject = request.clientId ?: clientId
+        ensure(subject == clientId || subject in additionalClientIds) {
+            WalletInstanceAttestationIssuanceFailure.UnsupportedClientId(subject)
         }
 
         val platformAttestedKey =
@@ -252,7 +265,7 @@ internal fun IssueWalletInstanceAttestation(
         val walletInstanceAttestation =
             WalletInstanceAttestationClaims(
                 issuer,
-                clientId,
+                subject,
                 expiresAt = expiresAt,
                 Confirmation(platformAttestedKey),
                 issuedAt = issuedAt,
