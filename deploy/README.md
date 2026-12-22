@@ -181,7 +181,7 @@ provider:
 
 | Config | For | Why |
 | --- | --- | --- |
-| `well-known-discovery` | issuer, OIDC, issuer frontend | RFC 8414 puts discovery metadata at the host root, which belongs to the demo site |
+| `well-known-discovery` | issuer, OIDC, issuer frontend, Android wallet | RFC 8414 puts discovery metadata at the host root, which belongs to the demo site; Android App Links read `assetlinks.json` there too |
 | `verifier-ui-base-href` | verifier UI | Angular bakes `<base href="/">`, so assets resolve to the host root |
 | `issuer-frontend-static` | issuer frontend | Flask `url_for('static')` emits absolute `/static/...`, same effect |
 | `http-with-crl-exception` | CRL | the CRL must answer on plain http without a redirect; see below |
