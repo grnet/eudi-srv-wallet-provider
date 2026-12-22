@@ -310,6 +310,13 @@ configs:
       # No resolver needed, and a missing upstream does not stop nginx loading:
       # the $1 makes each proxy_pass variable, so the name is looked up per
       # request, among nginx-proxy's upstream groups first. Checked 2026-09-24.
+      # Android App Links: lets the wallet open https links on this host, such
+      # as a callback, without a chooser. The fingerprint is GRNET's signing
+      # certificate, which signs the published dev APK.
+      location = /.well-known/assetlinks.json {
+          default_type application/json;
+          return 200 '[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"eu.europa.ec.euidi.grnet.dev","sha256_cert_fingerprints":["03:BC:66:5B:AC:9C:9F:24:BE:95:93:81:AC:24:2D:8A:47:EC:05:30:35:8D:53:AE:D4:EC:89:72:7D:23:AB:12"]}}]';
+      }
 
   # Requests without a known Host get 444, nginx closing the connection with no
   # response. The default 503 tells a scanner something is here worth probing.
