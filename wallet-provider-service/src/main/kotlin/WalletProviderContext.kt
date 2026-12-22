@@ -131,6 +131,7 @@ private constructor(
                     config.walletInstanceAttestation.validity,
                     issuer = config.issuer.publicUrl,
                     clientId = config.clientId,
+                    additionalClientIds = config.additionalClientIds,
                     walletName = config.walletInstanceAttestation.walletName,
                     config.walletInstanceAttestation.walletLink,
                     walletVersion = config.walletInstanceAttestation.walletVersion,

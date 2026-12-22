@@ -116,6 +116,11 @@ private fun Logger.warn(failure: WalletInstanceAttestationIssuanceFailure) {
                 "WalletInstanceAttestationIssuanceRequest validation failed, " +
                     "Platform Attested Key Curve is not supported: ${failure.curve.name}" to null
             }
+
+            is WalletInstanceAttestationIssuanceFailure.UnsupportedClientId -> {
+                "WalletInstanceAttestationIssuanceRequest validation failed, " +
+                    "Client Id is not supported: ${failure.clientId.value}" to null
+            }
         }
 
     warn(error, cause)
@@ -140,6 +145,7 @@ private enum class WalletInstanceAttestationError {
     @SerialName("invalid_platform_key_attestation") InvalidPlatformKeyAttestation,
     @SerialName("unsupported_platform_attested_key") UnsupportedPlatformAttestedKey,
     @SerialName("unsupported_platform_attested_key_curve") UnsupportedPlatformAttestedKeyCurve,
+    @SerialName("unsupported_client_id") UnsupportedClientId,
 }
 
 @Serializable
@@ -172,5 +178,9 @@ private fun WalletInstanceAttestationIssuanceFailure.toWalletInstanceAttestation
 
         is WalletInstanceAttestationIssuanceFailure.UnsupportedPlatformAttestedKeyCurve -> {
             WalletInstanceAttestationError.UnsupportedPlatformAttestedKeyCurve
+        }
+
+        is WalletInstanceAttestationIssuanceFailure.UnsupportedClientId -> {
+            WalletInstanceAttestationError.UnsupportedClientId
         }
     }.let { WalletInstanceAttestationErrorResponse(it) }

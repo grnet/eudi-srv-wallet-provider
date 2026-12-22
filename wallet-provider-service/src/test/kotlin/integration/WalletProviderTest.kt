@@ -86,6 +86,7 @@ private class WalletProviderExtension :
                     keyPassword = Secret("testKeystore"),
                     algorithm = SigningAlgorithm.ES256,
                 ),
+            additionalClientIds = listOf("additional-client".toNonBlankString()),
             walletInstanceAttestation =
                 WalletInstanceAttestationConfiguration(
                     walletName = "EUDI Wallet".toNonBlankString(),

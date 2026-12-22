@@ -43,6 +43,7 @@ internal data class WalletProviderConfiguration(
     val challenge: ChallengeConfiguration = ChallengeConfiguration(),
     val issuer: IssuerConfiguration = IssuerConfiguration(),
     val clientId: ClientId = ClientId("wallet-dev"),
+    val additionalClientIds: List<ClientId> = emptyList(),
     val walletInstanceAttestation: WalletInstanceAttestationConfiguration,
     val keyAttestation: KeyAttestationConfiguration,
     val tokenStatusListService: TokenStatusListServiceConfiguration,
